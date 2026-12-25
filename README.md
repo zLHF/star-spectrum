@@ -67,7 +67,17 @@ lipo -info src-tauri/target/universal-apple-darwin/release/bundle/macos/StarSpec
 npm run tauri build -- --bundles msi,nsis
 ```
 
-## macOS 首次使用权限说明
+## macOS 首次使用与 Apple Silicon 权限说明
 
-- 使用 **系统音频内录** 时，macOS 会提示授予「系统音频录音」（macOS 14.2+）或「录屏与系统音频」（macOS 13–14.1）权限；若被拒绝，可在主窗口底部提示条或设置面板「音频输入」页一键跳转授权。
+- **务必拖入「应用程序」目录后再打开**：直接在 `.dmg` 挂载盘或下载目录运行会触发 macOS App Translocation，导致每次启动随机更换路径并重复弹窗请求权限。
+- 未公证版本首次打开前，可在终端执行一次移除隔离标记：
+  ```bash
+  xattr -cr /Applications/StarSpectrum.app
+  ```
+- 若仍因 ad-hoc 签名在系统更新/重装后反复请求权限，可在「钥匙串访问 → 证书助理 → 创建证书」生成一个本地自签名代码签名证书（例如 `LocalDevCert`），再重签一次以固定 TCC 身份：
+  ```bash
+  codesign --force --deep --sign "LocalDevCert" --entitlements src-tauri/Entitlements.plist /Applications/StarSpectrum.app
+  ```
+- 使用 **系统音频内录** 时，macOS 14.2+ 仅需授予「系统音频录音」权限（不再误触「录屏」权限）；macOS 13–14.1 会自动回退到 ScreenCaptureKit。
 - 使用 **麦克风** 时，需授予麦克风权限。所有音频仅在内存环形缓冲区实时计算 FFT，绝不落盘或联网。
+- **鼠标穿透**：可通过主窗口悬停工具栏或「调色与设置 → 窗口与预设」开启，随时可从顶部菜单栏托盘图标中的「切换鼠标穿透 (开启/关闭)」恢复操作。

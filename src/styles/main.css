@@ -171,6 +171,20 @@ body {
   background: rgba(251, 146, 60, 0.35);
 }
 
+html.click-through,
+html.click-through body,
+html.click-through #app-shell,
+html.click-through #spectrum-canvas,
+html.click-through #mini-hud,
+html.click-through .resize-grip,
+html.click-through #status-banner {
+  pointer-events: none !important;
+}
+
+html.click-through #mini-hud {
+  opacity: 0 !important;
+}
+
 /* Frameless window edge/corner resize grips */
 .resize-grip {
   position: absolute;

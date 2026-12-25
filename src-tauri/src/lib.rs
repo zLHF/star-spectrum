@@ -70,8 +70,12 @@ fn toggle_visibility_impl(app: &AppHandle) {
             engine.set_visible(false);
         }
     } else {
+        let win_cfg = state.config.lock().unwrap().window.clone();
         let _ = main_win.show();
-        let _ = main_win.set_focus();
+        if !win_cfg.click_through {
+            let _ = main_win.set_focus();
+        }
+        window::apply_window_config(app, &win_cfg, false);
         if let Some(engine) = state.audio.lock().unwrap().as_ref() {
             engine.set_visible(true);
         }
@@ -427,6 +431,27 @@ fn set_window_size_preset(
 }
 
 #[tauri::command]
+fn resize_main_window(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    x: Option<f64>,
+    y: Option<f64>,
+    width: f64,
+    height: f64,
+) -> Result<(), String> {
+    let Some(main_win) = app.get_webview_window("main") else {
+        return Err("主窗口不存在".to_string());
+    };
+    window::resize_and_position_logical(&main_win, x, y, width, height);
+    if let Ok(mut guard) = state.config.lock() {
+        guard.window.width = width.clamp(240.0, 7680.0).round() as u32;
+        guard.window.height = height.clamp(80.0, 4320.0).round() as u32;
+    }
+    state.schedule_save(app);
+    Ok(())
+}
+
+#[tauri::command]
 fn lock_current_aspect_ratio(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -511,7 +536,7 @@ fn build_tray(app: &AppHandle) -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     let trans_item = MenuItem::with_id(app, "toggle_transparent", "切换透明悬浮模式", true, None::<&str>)
         .map_err(|e| e.to_string())?;
-    let click_item = MenuItem::with_id(app, "disable_click_through", "关闭鼠标穿透 (恢复操作)", true, None::<&str>)
+    let click_item = MenuItem::with_id(app, "toggle_click_through", "切换鼠标穿透 (开启/关闭)", true, None::<&str>)
         .map_err(|e| e.to_string())?;
     let sep2 = PredefinedMenuItem::separator(app).map_err(|e| e.to_string())?;
     let settings_item = MenuItem::with_id(app, "open_settings", "打开调色与设置...", true, None::<&str>)
@@ -567,11 +592,11 @@ fn build_tray(app: &AppHandle) -> Result<(), String> {
                 emit_config(app, &cfg);
                 state.schedule_save(app.clone());
             }
-            "disable_click_through" => {
+            "toggle_click_through" => {
                 let state = app.state::<AppState>();
                 let cfg = {
                     let mut g = state.config.lock().unwrap();
-                    g.window.click_through = false;
+                    g.window.click_through = !g.window.click_through;
                     g.clone()
                 };
                 window::apply_window_config(app, &cfg.window, false);
@@ -716,6 +741,7 @@ pub fn run() {
             open_settings_window,
             set_click_through,
             set_window_size_preset,
+            resize_main_window,
             lock_current_aspect_ratio,
             open_audio_permission_settings,
             get_autostart_enabled,

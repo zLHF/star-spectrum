@@ -1,6 +1,6 @@
 {
   "name": "star-spectrum",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "StarSpectrum - PC Music Spectrum Visualizer (Windows + macOS Universal)",
   "type": "module",

@@ -1,9 +1,18 @@
 use crate::config::WindowConfig;
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
-use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, Size, WebviewWindow};
+use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, PhysicalPosition, PhysicalSize, Position, Size, WebviewWindow};
 
 static RESIZE_GUARD: AtomicBool = AtomicBool::new(false);
+
+#[cfg(target_os = "macos")]
+extern "C" {
+    fn macos_configure_overlay_window(
+        ns_window_ptr: *mut std::ffi::c_void,
+        click_through: bool,
+        always_on_top: bool,
+    );
+}
 
 pub fn apply_window_config(app: &AppHandle, cfg: &WindowConfig, restore_geometry: bool) {
     let Some(win) = app.get_webview_window("main") else {
@@ -12,6 +21,15 @@ pub fn apply_window_config(app: &AppHandle, cfg: &WindowConfig, restore_geometry
 
     let _ = win.set_always_on_top(cfg.always_on_top);
     let _ = win.set_ignore_cursor_events(cfg.click_through);
+
+    #[cfg(target_os = "macos")]
+    {
+        if let Ok(ns_win) = win.ns_window() {
+            unsafe {
+                macos_configure_overlay_window(ns_win, cfg.click_through, cfg.always_on_top);
+            }
+        }
+    }
 
     if restore_geometry {
         let w = cfg.width.clamp(240, 7680);
@@ -97,7 +115,24 @@ pub fn set_size_logical(win: &WebviewWindow, width: u32, height: u32) {
     let w = width.clamp(240, 7680);
     let h = height.clamp(80, 4320);
     RESIZE_GUARD.store(true, Ordering::SeqCst);
-    let _ = win.set_size(Size::Logical(tauri::LogicalSize::new(w as f64, h as f64)));
+    let _ = win.set_size(Size::Logical(LogicalSize::new(w as f64, h as f64)));
+    RESIZE_GUARD.store(false, Ordering::SeqCst);
+}
+
+pub fn resize_and_position_logical(
+    win: &WebviewWindow,
+    x: Option<f64>,
+    y: Option<f64>,
+    width: f64,
+    height: f64,
+) {
+    let w = width.clamp(240.0, 7680.0);
+    let h = height.clamp(80.0, 4320.0);
+    RESIZE_GUARD.store(true, Ordering::SeqCst);
+    let _ = win.set_size(Size::Logical(LogicalSize::new(w, h)));
+    if let (Some(nx), Some(ny)) = (x, y) {
+        let _ = win.set_position(Position::Logical(LogicalPosition::new(nx, ny)));
+    }
     RESIZE_GUARD.store(false, Ordering::SeqCst);
 }
 

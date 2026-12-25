@@ -1,6 +1,6 @@
 [package]
 name = "star-spectrum"
-version = "1.0.0"
+version = "1.0.1"
 description = "StarSpectrum - PC Music Spectrum Visualizer"
 authors = ["StarSpectrum"]
 edition = "2021"

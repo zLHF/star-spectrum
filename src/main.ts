@@ -14,6 +14,7 @@ const hudTransparent = document.getElementById("hud-transparent") as HTMLButtonE
 const hudPin = document.getElementById("hud-pin") as HTMLButtonElement;
 const hudLock = document.getElementById("hud-lock") as HTMLButtonElement;
 const hudMirror = document.getElementById("hud-mirror") as HTMLButtonElement;
+const hudClickThrough = document.getElementById("hud-click-through") as HTMLButtonElement;
 const hudSettings = document.getElementById("hud-settings") as HTMLButtonElement;
 const hudHide = document.getElementById("hud-hide") as HTMLButtonElement;
 
@@ -29,6 +30,7 @@ let visualizer: SpectrumVisualizer | null = null;
 let hudHideTimer: number | null = null;
 
 function showHudTemporarily(): void {
+  if (currentConfig?.window.click_through) return;
   shell.classList.add("hud-visible");
   if (hudHideTimer !== null) {
     window.clearTimeout(hudHideTimer);
@@ -62,6 +64,18 @@ function syncHud(): void {
   hudPin.classList.toggle("active", currentConfig.window.always_on_top);
   hudLock.classList.toggle("active", currentConfig.window.lock_aspect_ratio);
   hudMirror.classList.toggle("active", currentConfig.window.mirror_x);
+  hudClickThrough.classList.toggle("active", currentConfig.window.click_through);
+
+  const ct = currentConfig.window.click_through;
+  document.documentElement.classList.toggle("click-through", ct);
+  if (ct) {
+    shell.classList.remove("hud-visible");
+    if (hudHideTimer !== null) {
+      window.clearTimeout(hudHideTimer);
+      hudHideTimer = null;
+    }
+  }
+  appWindow.setIgnoreCursorEvents(ct).catch(() => {});
 }
 
 function syncBanner(): void {
@@ -109,6 +123,7 @@ async function bootstrap(): Promise<void> {
 
   // Drag frameless window by canvas background
   canvas.addEventListener("pointerdown", (e) => {
+    if (currentConfig?.window.click_through) return;
     if (e.button === 0 && e.target === canvas) {
       appWindow.startDragging().catch(() => {});
     }
@@ -116,13 +131,14 @@ async function bootstrap(): Promise<void> {
 
   // Double-click canvas opens settings studio quickly
   canvas.addEventListener("dblclick", () => {
+    if (currentConfig?.window.click_through) return;
     invoke("open_settings_window").catch(() => {});
   });
 
-  // 8-direction frameless resize grips
+  // 8-direction frameless resize grips (with macOS JS fallback since tao drag_resize_window is unsupported on macOS)
   document.querySelectorAll<HTMLDivElement>(".resize-grip").forEach((grip) => {
-    grip.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0) return;
+    grip.addEventListener("pointerdown", async (e) => {
+      if (e.button !== 0 || currentConfig?.window.click_through) return;
       e.preventDefault();
       e.stopPropagation();
       const dir = grip.dataset.resize as
@@ -134,7 +150,91 @@ async function bootstrap(): Promise<void> {
         | "NorthEast"
         | "SouthWest"
         | "SouthEast";
-      appWindow.startResizeDragging(dir).catch(() => {});
+      try {
+        await appWindow.startResizeDragging(dir);
+      } catch {
+        const startX = e.screenX;
+        const startY = e.screenY;
+        const scale = await appWindow.scaleFactor().catch(() => 1);
+        const pos = await appWindow.outerPosition().catch(() => null);
+        const sz = await appWindow.innerSize().catch(() => null);
+        if (!pos || !sz) return;
+
+        const baseX = pos.x / scale;
+        const baseY = pos.y / scale;
+        const baseW = sz.width / scale;
+        const baseH = sz.height / scale;
+        const lock = currentConfig?.window.lock_aspect_ratio ?? false;
+        const ratio = currentConfig?.window.aspect_ratio || baseW / Math.max(1, baseH);
+        const fromW = dir.includes("West");
+        const fromE = dir.includes("East");
+        const fromN = dir.includes("North");
+        const fromS = dir.includes("South");
+
+        grip.setPointerCapture(e.pointerId);
+        let rafPending = false;
+        let lastMove: PointerEvent | null = null;
+
+        const applyMove = (ev: PointerEvent) => {
+          const dx = ev.screenX - startX;
+          const dy = ev.screenY - startY;
+          let newW = baseW;
+          let newH = baseH;
+          let newX = baseX;
+          let newY = baseY;
+
+          if (fromE) newW = Math.max(240, baseW + dx);
+          if (fromW) {
+            newW = Math.max(240, baseW - dx);
+            newX = baseX + (baseW - newW);
+          }
+          if (fromS) newH = Math.max(80, baseH + dy);
+          if (fromN) {
+            newH = Math.max(80, baseH - dy);
+            newY = baseY + (baseH - newH);
+          }
+
+          if (lock && Number.isFinite(ratio) && ratio > 0.2) {
+            if (fromE || fromW) {
+              newH = Math.max(80, newW / ratio);
+              newW = Math.max(240, newH * ratio);
+              if (fromW) newX = baseX + (baseW - newW);
+              if (fromN) newY = baseY + (baseH - newH);
+            } else {
+              newW = Math.max(240, newH * ratio);
+              newH = Math.max(80, newW / ratio);
+              if (fromN) newY = baseY + (baseH - newH);
+            }
+          }
+
+          invoke("resize_main_window", {
+            x: fromW || fromN ? newX : null,
+            y: fromW || fromN ? newY : null,
+            width: newW,
+            height: newH,
+          }).catch(() => {});
+        };
+
+        const onMove = (ev: PointerEvent) => {
+          lastMove = ev;
+          if (rafPending) return;
+          rafPending = true;
+          requestAnimationFrame(() => {
+            rafPending = false;
+            if (lastMove) applyMove(lastMove);
+          });
+        };
+
+        const onUp = () => {
+          grip.removeEventListener("pointermove", onMove);
+          grip.removeEventListener("pointerup", onUp);
+          grip.removeEventListener("pointercancel", onUp);
+        };
+
+        grip.addEventListener("pointermove", onMove);
+        grip.addEventListener("pointerup", onUp);
+        grip.addEventListener("pointercancel", onUp);
+      }
     });
   });
 
@@ -178,6 +278,11 @@ async function bootstrap(): Promise<void> {
     void patchConfig((cfg) => {
       cfg.window.mirror_x = !cfg.window.mirror_x;
     });
+  });
+
+  hudClickThrough.addEventListener("click", async () => {
+    currentConfig = await invoke<AppConfig>("set_click_through", { enabled: true });
+    syncHud();
   });
 
   hudSettings.addEventListener("click", () => {

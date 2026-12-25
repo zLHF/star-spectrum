@@ -1,4 +1,5 @@
 #import <Foundation/Foundation.h>
+#import <AppKit/AppKit.h>
 #import <CoreAudio/CoreAudio.h>
 #import <CoreAudio/AudioHardwareTapping.h>
 #import <CoreAudio/CATapDescription.h>
@@ -149,14 +150,51 @@ API_AVAILABLE(macos(13.0))
 
 @end
 
+static NSString *copy_default_output_device_uid(void) {
+    AudioObjectID device_id = kAudioObjectUnknown;
+    UInt32 size = sizeof(device_id);
+
+    AudioObjectPropertyAddress sys_addr = {
+        kAudioHardwarePropertyDefaultSystemOutputDevice,
+        kAudioObjectPropertyScopeGlobal,
+        kAudioObjectPropertyElementMain
+    };
+    if (AudioObjectGetPropertyData(kAudioObjectSystemObject, &sys_addr, 0, NULL, &size, &device_id) != noErr ||
+        device_id == kAudioObjectUnknown) {
+        AudioObjectPropertyAddress out_addr = {
+            kAudioHardwarePropertyDefaultOutputDevice,
+            kAudioObjectPropertyScopeGlobal,
+            kAudioObjectPropertyElementMain
+        };
+        size = sizeof(device_id);
+        if (AudioObjectGetPropertyData(kAudioObjectSystemObject, &out_addr, 0, NULL, &size, &device_id) != noErr ||
+            device_id == kAudioObjectUnknown) {
+            return nil;
+        }
+    }
+
+    CFStringRef uid_cf = NULL;
+    size = sizeof(uid_cf);
+    AudioObjectPropertyAddress uid_addr = {
+        kAudioDevicePropertyDeviceUID,
+        kAudioObjectPropertyScopeGlobal,
+        kAudioObjectPropertyElementMain
+    };
+    if (AudioObjectGetPropertyData(device_id, &uid_addr, 0, NULL, &size, &uid_cf) != noErr || !uid_cf) {
+        return nil;
+    }
+    return (__bridge_transfer NSString *)uid_cf;
+}
+
 static int start_process_tap(MacSystemAudioHandle *h, char *err_buf, size_t err_len) {
     if (@available(macOS 14.2, *)) {
-        CATapDescription *desc = [[CATapDescription alloc] initMonoGlobalTapButExcludeProcesses:@[]];
+        CATapDescription *desc = [[CATapDescription alloc] initStereoGlobalTapButExcludeProcesses:@[]];
         if (!desc) {
             copy_error(err_buf, err_len, @"无法创建 CATapDescription");
             return -1;
         }
         desc.name = @"StarSpectrum Global Audio Tap";
+        desc.UUID = [NSUUID UUID];
         desc.muteBehavior = CATapUnmuted;
         desc.privateTap = YES;
 
@@ -193,28 +231,51 @@ static int start_process_tap(MacSystemAudioHandle *h, char *err_buf, size_t err_
             kAudioObjectPropertyElementMain
         };
         double sr = 48000.0;
-        uint32_t ch = 1;
+        uint32_t ch = 2;
         if (AudioObjectGetPropertyData(tap_id, &fmt_addr, 0, NULL, &prop_size, &asbd) == noErr) {
             if (asbd.mSampleRate > 0) sr = asbd.mSampleRate;
             if (asbd.mChannelsPerFrame > 0) ch = asbd.mChannelsPerFrame;
         }
 
-        // Create private aggregate device wrapping the tap
+        // Create private aggregate device wrapping the tap, clocked by the default output device.
         NSString *agg_uid = [NSString stringWithFormat:@"com.starspectrum.tap.%@", [[NSUUID UUID] UUIDString]];
+        NSString *output_uid = copy_default_output_device_uid();
         NSDictionary *sub_tap = @{
             @kAudioSubTapUIDKey: tap_uid,
             @kAudioSubTapDriftCompensationKey: @YES,
         };
-        NSDictionary *agg_desc = @{
+
+        NSMutableDictionary *agg_desc = [@{
             @kAudioAggregateDeviceNameKey: @"StarSpectrum Tap Device",
             @kAudioAggregateDeviceUIDKey: agg_uid,
             @kAudioAggregateDeviceIsPrivateKey: @YES,
+            @kAudioAggregateDeviceIsStackedKey: @NO,
             @kAudioAggregateDeviceTapListKey: @[sub_tap],
             @kAudioAggregateDeviceTapAutoStartKey: @YES,
-        };
+        } mutableCopy];
+
+        if (output_uid != nil && output_uid.length > 0) {
+            agg_desc[@kAudioAggregateDeviceMainSubDeviceKey] = output_uid;
+            agg_desc[@kAudioAggregateDeviceClockDeviceKey] = output_uid;
+            agg_desc[@kAudioAggregateDeviceSubDeviceListKey] = @[
+                @{ @kAudioSubDeviceUIDKey: output_uid }
+            ];
+        }
 
         AudioObjectID agg_id = kAudioObjectUnknown;
         status = AudioHardwareCreateAggregateDevice((__bridge CFDictionaryRef)agg_desc, &agg_id);
+        if ((status != noErr || agg_id == kAudioObjectUnknown) && output_uid != nil) {
+            // Retry once with tap-only aggregate dictionary if output subdevice pairing failed.
+            NSDictionary *tap_only_desc = @{
+                @kAudioAggregateDeviceNameKey: @"StarSpectrum Tap Device",
+                @kAudioAggregateDeviceUIDKey: [NSString stringWithFormat:@"com.starspectrum.tap.%@", [[NSUUID UUID] UUIDString]],
+                @kAudioAggregateDeviceIsPrivateKey: @YES,
+                @kAudioAggregateDeviceIsStackedKey: @NO,
+                @kAudioAggregateDeviceTapListKey: @[sub_tap],
+                @kAudioAggregateDeviceTapAutoStartKey: @YES,
+            };
+            status = AudioHardwareCreateAggregateDevice((__bridge CFDictionaryRef)tap_only_desc, &agg_id);
+        }
         if (status != noErr || agg_id == kAudioObjectUnknown) {
             AudioHardwareDestroyProcessTap(tap_id);
             copy_error(err_buf, err_len, [NSString stringWithFormat:@"创建私有聚合音频设备失败 (status=%d)", (int)status]);
@@ -238,6 +299,7 @@ static int start_process_tap(MacSystemAudioHandle *h, char *err_buf, size_t err_
             (void)inInputTime;
             (void)outOutputData;
             (void)inOutputTime;
+            if (!inInputData || inInputData->mNumberBuffers == 0) return;
             emit_float_audio_buffer_list(inInputData, cb, ud, sr_u32);
         });
 
@@ -371,24 +433,42 @@ MacSystemAudioHandle *macos_system_audio_start(
         return h;
     }
 
-    // Fallback to ScreenCaptureKit only when Process Tap is unavailable (macOS < 14.2)
-    // or failed unexpectedly (not overwriting helpful message unless SCK succeeds).
-    char sck_err[256];
-    memset(sck_err, 0, sizeof(sck_err));
-    if (rc == -10 || rc == -1 || rc == -4) {
+    // Fallback to ScreenCaptureKit ONLY when CoreAudio Process Tap is unavailable (macOS < 14.2).
+    // Never trigger ScreenCaptureKit on macOS 14.2+ to avoid requesting a second Screen Recording permission.
+    if (rc == -10) {
+        char sck_err[256];
+        memset(sck_err, 0, sizeof(sck_err));
         if (start_sck_fallback(h, sck_err, sizeof(sck_err)) == 0) {
             if (out_sample_rate) *out_sample_rate = (uint32_t)llround(h->sample_rate);
             if (out_backend) *out_backend = 2; // ScreenCaptureKit
             if (err_buf && err_len > 0) err_buf[0] = '\0';
             return h;
         }
-        if (rc == -10) {
-            copy_error(err_buf, err_len, [NSString stringWithUTF8String:sck_err]);
-        }
+        copy_error(err_buf, err_len, [NSString stringWithUTF8String:sck_err]);
     }
 
     free(h);
     return NULL;
+}
+
+void macos_configure_overlay_window(void *ns_window_ptr, BOOL click_through, BOOL always_on_top) {
+    if (!ns_window_ptr) return;
+    NSWindow *win = (__bridge NSWindow *)ns_window_ptr;
+    void (^apply)(void) = ^{
+        [win setIgnoresMouseEvents:click_through];
+        [win setAcceptsMouseMovedEvents:!click_through];
+        [win setLevel:always_on_top ? NSFloatingWindowLevel : NSNormalWindowLevel];
+        [win setCollectionBehavior:NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorFullScreenAuxiliary];
+        if (click_through && [win isKeyWindow]) {
+            [win resignKeyWindow];
+            [win orderFrontRegardless];
+        }
+    };
+    if ([NSThread isMainThread]) {
+        apply();
+    } else {
+        dispatch_async(dispatch_get_main_queue(), apply);
+    }
 }
 
 void macos_system_audio_stop(MacSystemAudioHandle *handle) {
