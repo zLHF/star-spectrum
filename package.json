@@ -1,0 +1,25 @@
+{
+  "name": "star-spectrum",
+  "version": "1.0.0",
+  "private": true,
+  "description": "StarSpectrum - PC Music Spectrum Visualizer (Windows + macOS Universal)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "tauri": "tauri"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.5.0",
+    "@tauri-apps/plugin-autostart": "^2.3.0",
+    "@tauri-apps/plugin-global-shortcut": "^2.2.0"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.5.0",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.6",
+    "vitest": "^3.1.1"
+  }
+}

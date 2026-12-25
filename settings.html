@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>StarSpectrum 调色与设置</title>
+    <link rel="stylesheet" href="/src/styles/settings.css" />
+  </head>
+  <body>
+    <div class="studio-layout">
+      <header class="studio-header">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <div>
+            <h1>StarSpectrum</h1>
+            <p>实时调色台 · 本地处理</p>
+          </div>
+        </div>
+        <div id="header-status" class="status-pill">
+          <span class="dot"></span>
+          <span id="header-status-text">就绪</span>
+        </div>
+      </header>
+
+      <nav class="tab-bar" role="tablist" aria-label="设置分类">
+        <button class="tab-btn active" role="tab" aria-selected="true" data-tab="colors">配色方案</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="effects">效果与时钟</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="audio">音频输入</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="window">窗口与预设</button>
+      </nav>
+
+      <main class="tab-content">
+        <!-- Tab 1: Colors -->
+        <section id="tab-colors" class="tab-panel active">
+          <div class="card">
+            <div class="card-title-row">
+              <h2>快捷配色预设</h2>
+              <button id="btn-quick-save-preset" class="btn-ghost" type="button">+ 保存当前为预设</button>
+            </div>
+            <div id="preset-swatch-grid" class="swatch-grid"></div>
+          </div>
+
+          <div class="card">
+            <h2>背景模式</h2>
+            <div class="segmented-control" role="group" aria-label="背景模式">
+              <button type="button" data-bg-mode="solid">纯色背景</button>
+              <button type="button" data-bg-mode="transparent">透明悬浮</button>
+            </div>
+            <div id="bg-solid-controls" class="control-stack">
+              <div class="color-row">
+                <label for="c-bg-color">背景色</label>
+                <div class="color-input-wrap">
+                  <input id="c-bg-color" type="color" />
+                  <input id="c-bg-color-hex" type="text" maxlength="7" />
+                </div>
+              </div>
+              <div class="slider-row">
+                <div class="slider-label">
+                  <label for="c-bg-opacity">背景不透明度</label>
+                  <output id="o-bg-opacity">88%</output>
+                </div>
+                <input id="c-bg-opacity" type="range" min="0.05" max="1" step="0.01" />
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>柱状频谱配色</h2>
+            <div class="toggle-row">
+              <label for="c-bar-use-gradient">启用横向双色渐变</label>
+              <input id="c-bar-use-gradient" type="checkbox" class="switch" />
+            </div>
+            <div class="color-row">
+              <label for="c-bar-primary">柱状主色</label>
+              <div class="color-input-wrap">
+                <input id="c-bar-primary" type="color" />
+                <input id="c-bar-primary-hex" type="text" maxlength="7" />
+              </div>
+            </div>
+            <div class="color-row" id="bar-secondary-row">
+              <label for="c-bar-secondary">渐变副色</label>
+              <div class="color-input-wrap">
+                <input id="c-bar-secondary" type="color" />
+                <input id="c-bar-secondary-hex" type="text" maxlength="7" />
+              </div>
+            </div>
+            <div class="color-row">
+              <label for="c-bar-peak">峰值高亮色</label>
+              <div class="color-input-wrap">
+                <input id="c-bar-peak" type="color" />
+                <input id="c-bar-peak-hex" type="text" maxlength="7" />
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>飘散粒子配色</h2>
+            <div class="segmented-control" role="group" aria-label="粒子颜色模式">
+              <button type="button" data-particle-mode="solid">单色</button>
+              <button type="button" data-particle-mode="gradient">渐变</button>
+            </div>
+            <div id="particle-solid-controls" class="control-stack" hidden>
+              <div class="color-row">
+                <label for="c-particle-solid">粒子单色</label>
+                <div class="color-input-wrap">
+                  <input id="c-particle-solid" type="color" />
+                  <input id="c-particle-solid-hex" type="text" maxlength="7" />
+                </div>
+              </div>
+            </div>
+            <div id="particle-gradient-controls" class="control-stack">
+              <div class="color-row">
+                <label for="c-particle-start">渐变起始色</label>
+                <div class="color-input-wrap">
+                  <input id="c-particle-start" type="color" />
+                  <input id="c-particle-start-hex" type="text" maxlength="7" />
+                </div>
+              </div>
+              <div class="color-row">
+                <label for="c-particle-end">渐变终止色</label>
+                <div class="color-input-wrap">
+                  <input id="c-particle-end" type="color" />
+                  <input id="c-particle-end-hex" type="text" maxlength="7" />
+                </div>
+              </div>
+              <div class="inline-row">
+                <label for="c-particle-axis">渐变方向</label>
+                <select id="c-particle-axis">
+                  <option value="lifetime">随生命周期消散</option>
+                  <option value="spectrum">随频段横向映射</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab 2: Effects & Clock -->
+        <section id="tab-effects" class="tab-panel">
+          <div class="card">
+            <h2>柱状形态</h2>
+            <div class="segmented-control" role="group" aria-label="柱状风格">
+              <button type="button" data-bar-style="smooth">平滑发光</button>
+              <button type="button" data-bar-style="segmented">分段 LED</button>
+              <button type="button" data-bar-style="pill">圆角胶囊</button>
+            </div>
+            <div class="control-stack">
+              <div class="slider-row">
+                <div class="slider-label"><label for="e-glow">辉光氛围强度</label><output id="o-glow"></output></div>
+                <input id="e-glow" type="range" min="0" max="1" step="0.02" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-label"><label for="e-bar-count">柱数量</label><output id="o-bar-count"></output></div>
+                <input id="e-bar-count" type="range" min="16" max="128" step="1" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-label"><label for="e-bar-width">柱宽比例</label><output id="o-bar-width"></output></div>
+                <input id="e-bar-width" type="range" min="0.25" max="0.95" step="0.01" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-label"><label for="e-decay">衰减速度</label><output id="o-decay"></output></div>
+                <input id="e-decay" type="range" min="0.15" max="3.0" step="0.05" />
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>粒子参数</h2>
+            <div class="control-stack">
+              <div class="slider-row">
+                <div class="slider-label"><label for="e-p-count">粒子数量上限</label><output id="o-p-count"></output></div>
+                <input id="e-p-count" type="range" min="0" max="400" step="5" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-label"><label for="e-p-speed">粒子飘散速度</label><output id="o-p-speed"></output></div>
+                <input id="e-p-speed" type="range" min="0.2" max="3.0" step="0.05" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-label"><label for="e-p-life">粒子存活时间</label><output id="o-p-life"></output></div>
+                <input id="e-p-life" type="range" min="0.3" max="3.5" step="0.05" />
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>时钟叠加显示</h2>
+            <div class="toggle-row">
+              <label for="clk-enabled">启用时钟</label>
+              <input id="clk-enabled" type="checkbox" class="switch" />
+            </div>
+            <div id="clock-controls" class="control-stack">
+              <div class="toggle-row">
+                <label for="clk-seconds">显示秒数</label>
+                <input id="clk-seconds" type="checkbox" class="switch" />
+              </div>
+              <div class="toggle-row">
+                <label for="clk-date">显示日期与星期</label>
+                <input id="clk-date" type="checkbox" class="switch" />
+              </div>
+              <div class="inline-row">
+                <label for="clk-position">显示位置</label>
+                <select id="clk-position">
+                  <option value="top_right">右上角</option>
+                  <option value="top_left">左上角</option>
+                  <option value="top_center">顶部居中</option>
+                  <option value="center">画布中央</option>
+                </select>
+              </div>
+              <div class="color-row">
+                <label for="clk-color">时钟颜色</label>
+                <div class="color-input-wrap">
+                  <input id="clk-color" type="color" />
+                  <input id="clk-color-hex" type="text" maxlength="7" />
+                </div>
+              </div>
+              <div class="slider-row">
+                <div class="slider-label"><label for="clk-scale">字体缩放</label><output id="o-clk-scale"></output></div>
+                <input id="clk-scale" type="range" min="0.6" max="2.0" step="0.05" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-label"><label for="clk-opacity">时钟不透明度</label><output id="o-clk-opacity"></output></div>
+                <input id="clk-opacity" type="range" min="0.15" max="1.0" step="0.01" />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab 3: Audio -->
+        <section id="tab-audio" class="tab-panel">
+          <div class="card">
+            <h2>音源输入</h2>
+            <div class="segmented-control" role="group" aria-label="音源选择">
+              <button type="button" data-audio-source="system">系统音频内录</button>
+              <button type="button" data-audio-source="microphone">麦克风</button>
+              <button type="button" data-audio-source="test_signal">测试节拍</button>
+            </div>
+            <div class="inline-row" style="margin-top: 10px;">
+              <label for="a-device">设备列表</label>
+              <div class="select-with-btn">
+                <select id="a-device"></select>
+                <button id="btn-refresh-devices" class="btn-ghost" type="button">刷新</button>
+              </div>
+            </div>
+            <div class="audio-status-box">
+              <div class="status-meta">
+                <span id="a-status-badge" class="badge">检测中</span>
+                <span id="a-sample-rate" class="mono-dim">-- Hz</span>
+              </div>
+              <div id="a-status-detail" class="status-detail">全部音频均在本地实时处理，不录制、不上传。</div>
+              <div id="a-perm-actions" class="perm-actions" hidden>
+                <button id="btn-open-perm" class="btn-primary-sm" type="button">前往系统授权</button>
+                <button id="btn-retry-audio" class="btn-ghost" type="button">重新连接</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>信号调校与防爆音</h2>
+            <div class="control-stack">
+              <div class="slider-row">
+                <div class="slider-label"><label for="a-gain">输入增益</label><output id="o-gain"></output></div>
+                <input id="a-gain" type="range" min="0.2" max="4.0" step="0.05" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-label"><label for="a-smoothing">平滑度（抑制抖动）</label><output id="o-smoothing"></output></div>
+                <input id="a-smoothing" type="range" min="0.0" max="0.95" step="0.01" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-label"><label for="a-noise-floor">噪声底门限</label><output id="o-noise-floor"></output></div>
+                <input id="a-noise-floor" type="range" min="0.0" max="0.2" step="0.005" />
+              </div>
+              <div class="toggle-row">
+                <label for="a-soft-clip">软限幅防爆音 (tanh)</label>
+                <input id="a-soft-clip" type="checkbox" class="switch" />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab 4: Window & Presets -->
+        <section id="tab-window" class="tab-panel">
+          <div class="card">
+            <h2>窗口与多屏长条适配</h2>
+            <div class="control-stack">
+              <div class="toggle-row">
+                <label for="w-top">窗口置顶</label>
+                <input id="w-top" type="checkbox" class="switch" />
+              </div>
+              <div class="toggle-row">
+                <label for="w-click-through">鼠标穿透（可从托盘恢复）</label>
+                <input id="w-click-through" type="checkbox" class="switch" />
+              </div>
+              <div class="toggle-row">
+                <label for="w-lock-ratio">锁定长条比例</label>
+                <input id="w-lock-ratio" type="checkbox" class="switch" />
+              </div>
+              <div class="inline-row">
+                <label for="w-ratio-preset">比例预设</label>
+                <div class="chip-group">
+                  <button type="button" class="chip" data-ratio="4">4:1</button>
+                  <button type="button" class="chip" data-ratio="5">5:1</button>
+                  <button type="button" class="chip" data-ratio="6">6:1</button>
+                  <button type="button" class="chip" data-ratio="8">8:1</button>
+                  <button type="button" class="chip" id="btn-lock-current-ratio">锁定当前</button>
+                </div>
+              </div>
+              <div class="inline-row">
+                <label>快速尺寸</label>
+                <div class="chip-group">
+                  <button type="button" class="chip" data-size="800x200">800×200</button>
+                  <button type="button" class="chip" data-size="960x240">960×240</button>
+                  <button type="button" class="chip" data-size="1280x320">1280×320</button>
+                  <button type="button" class="chip" data-size="1920x480">1920×480</button>
+                </div>
+              </div>
+              <div class="divider"></div>
+              <div class="toggle-row">
+                <label for="w-mirror-x">水平镜像翻转</label>
+                <input id="w-mirror-x" type="checkbox" class="switch" />
+              </div>
+              <div class="toggle-row">
+                <label for="w-mirror-y">垂直翻转</label>
+                <input id="w-mirror-y" type="checkbox" class="switch" />
+              </div>
+              <div class="toggle-row">
+                <label for="w-rotate-180">180° 倒置（适配倒装长条屏）</label>
+                <input id="w-rotate-180" type="checkbox" class="switch" />
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title-row">
+              <h2>全套预设管理</h2>
+              <div class="chip-group">
+                <button id="btn-export-preset" class="btn-ghost" type="button">导出 JSON</button>
+                <button id="btn-import-preset" class="btn-ghost" type="button">导入 JSON</button>
+              </div>
+            </div>
+            <div class="save-preset-row">
+              <input id="preset-name-input" type="text" placeholder="输入新预设名称（含音源/效果/配色）" />
+              <button id="btn-save-preset" class="btn-primary-sm" type="button">保存</button>
+            </div>
+            <div id="preset-list" class="preset-list"></div>
+          </div>
+
+          <div class="card">
+            <h2>自启与全局快捷键</h2>
+            <div class="control-stack">
+              <div class="toggle-row">
+                <label for="sys-autostart">开机自启并恢复上次配置</label>
+                <input id="sys-autostart" type="checkbox" class="switch" />
+              </div>
+              <div class="inline-row">
+                <label for="sc-toggle">显示 / 隐藏窗口</label>
+                <input id="sc-toggle" type="text" class="mono-input" placeholder="CommandOrControl+Shift+V" />
+              </div>
+              <div class="inline-row">
+                <label for="sc-source">切换音源</label>
+                <input id="sc-source" type="text" class="mono-input" placeholder="CommandOrControl+Shift+A" />
+              </div>
+              <div class="shortcut-footer">
+                <span class="hint">修改后点击应用生效</span>
+                <button id="btn-apply-shortcuts" class="btn-ghost" type="button">应用快捷键</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <div id="toast" class="toast" hidden></div>
+    </div>
+    <script type="module" src="/src/settings.ts"></script>
+  </body>
+</html>

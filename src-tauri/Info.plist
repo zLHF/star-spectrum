@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>StarSpectrum 仅在本地实时读取麦克风音频用于绘制音乐频谱可视化，不会录制或上传任何音频数据。 / StarSpectrum reads microphone audio locally solely for real-time spectrum visualization. No audio is recorded or uploaded.</string>
+  <key>NSAudioCaptureUsageDescription</key>
+  <string>StarSpectrum 仅在本地实时读取系统音频输出用于绘制音乐频谱可视化，不会录制或上传任何音频数据。 / StarSpectrum captures system audio output locally solely for real-time spectrum visualization. No audio is recorded or uploaded.</string>
+  <key>NSScreenCaptureUsageDescription</key>
+  <string>在 macOS 13–14.1 系统上，StarSpectrum 使用系统音频捕获接口在本地实时绘制音乐频谱，不会录制或上传屏幕与音频。 / On macOS 13–14.1, StarSpectrum uses ScreenCaptureKit audio capture locally for real-time visualization.</string>
+  <key>LSUIElement</key>
+  <false/>
+</dict>
+</plist>

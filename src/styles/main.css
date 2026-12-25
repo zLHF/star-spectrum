@@ -1,0 +1,187 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  font-family: "SF Pro Text", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
+}
+
+#app-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+#spectrum-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+
+#spectrum-canvas:active {
+  cursor: grabbing;
+}
+
+/* Hover-reveal floating pill HUD */
+#mini-hud {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-6px);
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 7px;
+  border-radius: 999px;
+  background: rgba(11, 14, 20, 0.78);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+  z-index: 20;
+}
+
+#app-shell.hud-visible #mini-hud {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(-50%) translateY(0);
+}
+
+.hud-btn {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: rgba(226, 232, 240, 0.85);
+  font-size: 11px;
+  font-weight: 500;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
+}
+
+.hud-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.hud-btn.active {
+  background: rgba(34, 211, 238, 0.2);
+  color: #67e8f9;
+}
+
+.hud-icon {
+  width: 26px;
+  padding: 0;
+}
+
+.hud-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #22d3ee;
+  box-shadow: 0 0 8px rgba(34, 211, 238, 0.8);
+}
+
+.hud-dot.mic {
+  background: #34d399;
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.8);
+}
+
+.hud-dot.test {
+  background: #facc15;
+  box-shadow: 0 0 8px rgba(250, 204, 21, 0.8);
+}
+
+.hud-dot.err {
+  background: #f87171;
+  box-shadow: 0 0 8px rgba(248, 113, 113, 0.8);
+}
+
+.hud-sep {
+  width: 1px;
+  height: 14px;
+  background: rgba(255, 255, 255, 0.14);
+  margin: 0 2px;
+}
+
+/* Status / permission banner */
+#status-banner {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 10px;
+  max-width: calc(100% - 28px);
+  border-radius: 999px;
+  background: rgba(15, 20, 28, 0.88);
+  border: 1px solid rgba(251, 146, 60, 0.45);
+  color: #fed7aa;
+  font-size: 11px;
+  z-index: 18;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+}
+
+#status-banner[hidden] {
+  display: none;
+}
+
+#status-banner-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#status-banner button {
+  appearance: none;
+  border: 1px solid rgba(254, 215, 170, 0.35);
+  background: rgba(251, 146, 60, 0.2);
+  color: #ffedd5;
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+#status-banner button:hover {
+  background: rgba(251, 146, 60, 0.35);
+}
+
+/* Frameless window edge/corner resize grips */
+.resize-grip {
+  position: absolute;
+  z-index: 30;
+}
+
+.grip-n { top: 0; left: 10px; right: 10px; height: 5px; cursor: ns-resize; }
+.grip-s { bottom: 0; left: 10px; right: 10px; height: 5px; cursor: ns-resize; }
+.grip-w { left: 0; top: 10px; bottom: 10px; width: 5px; cursor: ew-resize; }
+.grip-e { right: 0; top: 10px; bottom: 10px; width: 5px; cursor: ew-resize; }
+.grip-nw { top: 0; left: 0; width: 10px; height: 10px; cursor: nwse-resize; }
+.grip-ne { top: 0; right: 0; width: 10px; height: 10px; cursor: nesw-resize; }
+.grip-sw { bottom: 0; left: 0; width: 10px; height: 10px; cursor: nesw-resize; }
+.grip-se { bottom: 0; right: 0; width: 10px; height: 10px; cursor: nwse-resize; }
